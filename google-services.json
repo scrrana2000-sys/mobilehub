@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "831349561717",
+    "firebase_url": "https://mobilerepairhub-23dd5-default-rtdb.firebaseio.com",
+    "project_id": "mobilerepairhub-23dd5",
+    "storage_bucket": "mobilerepairhub-23dd5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:831349561717:android:0053bacd6d1f268bc3db3c",
+        "android_client_info": {
+          "package_name": "com.mobilehub.scr"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDLk_5c8N0RwbgS0W0QlvvIQ7HrMYf4Fbw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

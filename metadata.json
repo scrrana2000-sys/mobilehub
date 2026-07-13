@@ -1,0 +1,6 @@
+{
+  "name": "Mobile Repair Hub",
+  "description": "A professional management and tracking hub for mobile repair shops, featuring secure Firebase Authentication and cloud-synced database records.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
