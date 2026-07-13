@@ -22,7 +22,7 @@ class FirebaseAuthService {
     private val authErrorAdapter = moshi.adapter(AuthErrorContainer::class.java)
 
     sealed class AuthResult {
-        data class Success(val idToken: String, val email: String, val localId: String) : AuthResult()
+        data class Success(val idToken: String, val refreshToken: String?, val email: String, val localId: String) : AuthResult()
         data class Failure(val message: String) : AuthResult()
     }
 
@@ -85,6 +85,7 @@ class FirebaseAuthService {
                         if (authResponse != null && !authResponse.idToken.isNullOrBlank() && !authResponse.email.isNullOrBlank()) {
                             AuthResult.Success(
                                 idToken = authResponse.idToken,
+                                refreshToken = authResponse.refreshToken,
                                 email = authResponse.email,
                                 localId = authResponse.localId ?: ""
                             )
@@ -129,6 +130,7 @@ class FirebaseAuthService {
                         if (authResponse != null && !authResponse.idToken.isNullOrBlank() && !authResponse.email.isNullOrBlank()) {
                             AuthResult.Success(
                                 idToken = authResponse.idToken,
+                                refreshToken = authResponse.refreshToken,
                                 email = authResponse.email,
                                 localId = authResponse.localId ?: ""
                             )

@@ -1,5 +1,6 @@
 package com.example.data
 
+import android.content.SharedPreferences
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import okhttp3.MediaType.Companion.toMediaType
@@ -10,9 +11,47 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.util.Log
 
-class FirebaseService {
+class FirebaseService(private val sharedPrefs: SharedPreferences) {
 
-    private val client = OkHttpClient.Builder().build()
+    private val client = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val originalRequest = chain.request()
+            val originalUrl = originalRequest.url
+            
+            if (originalUrl.host.endsWith("firebaseio.com")) {
+                val token = sharedPrefs.getString("id_token", null)
+                val apiKey = sharedPrefs.getString("firebase_api_key", "AIzaSyDLk_5c8N0RwbgS0W0QlvvIQ7HrMYf4Fbw") ?: ""
+                
+                var requestToProceed = originalRequest
+                if (!token.isNullOrBlank()) {
+                    val newUrl = originalUrl.newBuilder()
+                        .addQueryParameter("auth", token)
+                        .build()
+                    requestToProceed = originalRequest.newBuilder().url(newUrl).build()
+                }
+                
+                var response = chain.proceed(requestToProceed)
+                if (response.code == 401 || response.code == 403) {
+                    val refreshToken = sharedPrefs.getString("refresh_token", null)
+                    if (!refreshToken.isNullOrBlank() && apiKey.isNotBlank()) {
+                        val refreshedToken = syncRefreshIdToken(apiKey, refreshToken)
+                        if (!refreshedToken.isNullOrBlank()) {
+                            response.close()
+                            val newUrl = originalUrl.newBuilder()
+                                .addQueryParameter("auth", refreshedToken)
+                                .build()
+                            val retryRequest = originalRequest.newBuilder().url(newUrl).build()
+                            return@addInterceptor chain.proceed(retryRequest)
+                        }
+                    }
+                }
+                response
+            } else {
+                chain.proceed(originalRequest)
+            }
+        }
+        .build()
+
     private val moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
 
     // Data class to represent Firebase's response to POST
@@ -413,5 +452,47 @@ class FirebaseService {
             clean = clean.substring(0, clean.length - 1)
         }
         return clean
+    }
+
+    private fun syncRefreshIdToken(apiKey: String, refreshToken: String): String? {
+        val refreshUrl = "https://securetoken.googleapis.com/v1/token?key=$apiKey"
+        val formBody = okhttp3.FormBody.Builder()
+            .add("grant_type", "refresh_token")
+            .add("refresh_token", refreshToken)
+            .build()
+            
+        val request = okhttp3.Request.Builder()
+            .url(refreshUrl)
+            .post(formBody)
+            .build()
+            
+        val refreshClient = okhttp3.OkHttpClient()
+        
+        try {
+            refreshClient.newCall(request).execute().use { response ->
+                val bodyString = response.body?.string() ?: ""
+                if (response.isSuccessful) {
+                    val map = mapAdapter.fromJson(bodyString)
+                    val newIdToken = map?.get("id_token")?.toString()
+                    val newRefreshToken = map?.get("refresh_token")?.toString()
+                    
+                    if (!newIdToken.isNullOrBlank()) {
+                        sharedPrefs.edit().apply {
+                            putString("id_token", newIdToken)
+                            if (!newRefreshToken.isNullOrBlank()) {
+                                putString("refresh_token", newRefreshToken)
+                            }
+                            apply()
+                        }
+                        return newIdToken
+                    }
+                } else {
+                    Log.e("FirebaseService", "Error response from securetoken: code ${response.code} - $bodyString")
+                }
+            }
+        } catch (e: Exception) {
+            Log.e("FirebaseService", "Exception in syncRefreshIdToken: ${e.message}", e)
+        }
+        return null
     }
 }

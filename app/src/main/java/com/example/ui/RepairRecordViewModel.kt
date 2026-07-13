@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -19,9 +20,27 @@ class RepairRecordViewModel(
     private val application: Application
 ) : ViewModel() {
 
-    private val firebaseService = FirebaseService()
-    private val firebaseAuthService = FirebaseAuthService()
     private val sharedPrefs = application.getSharedPreferences("firebase_prefs", Context.MODE_PRIVATE)
+    private val firebaseService = FirebaseService(sharedPrefs)
+    private val firebaseAuthService = FirebaseAuthService()
+
+    private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "id_token") {
+            _idToken.value = sharedPrefs.getString("id_token", null)
+        }
+        if (key == "user_email") {
+            _userEmail.value = sharedPrefs.getString("user_email", null)
+        }
+    }
+
+    init {
+        sharedPrefs.registerOnSharedPreferenceChangeListener(preferenceListener)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        sharedPrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener)
+    }
 
     private val _firebaseUrl = MutableStateFlow(
         sharedPrefs.getString("firebase_url", "https://mobilerepairhub-23dd5-default-rtdb.firebaseio.com")
@@ -319,7 +338,7 @@ class RepairRecordViewModel(
             val result = firebaseAuthService.signIn(_firebaseApiKey.value, email, password)
             when (result) {
                 is FirebaseAuthService.AuthResult.Success -> {
-                    saveUserSession(result.idToken, result.email, rememberMe)
+                    saveUserSession(result.idToken, result.refreshToken, result.email, rememberMe)
                     onSuccess()
                 }
                 is FirebaseAuthService.AuthResult.Failure -> {
@@ -334,7 +353,7 @@ class RepairRecordViewModel(
             val result = firebaseAuthService.signUp(_firebaseApiKey.value, email, password)
             when (result) {
                 is FirebaseAuthService.AuthResult.Success -> {
-                    saveUserSession(result.idToken, result.email, rememberMe)
+                    saveUserSession(result.idToken, result.refreshToken, result.email, rememberMe)
                     onSuccess()
                 }
                 is FirebaseAuthService.AuthResult.Failure -> {
@@ -358,9 +377,10 @@ class RepairRecordViewModel(
         }
     }
 
-    private fun saveUserSession(idToken: String, email: String, rememberMe: Boolean) {
+    private fun saveUserSession(idToken: String, refreshToken: String?, email: String, rememberMe: Boolean) {
         sharedPrefs.edit()
             .putString("id_token", idToken)
+            .putString("refresh_token", refreshToken ?: "")
             .putString("user_email", email)
             .putBoolean("remember_me", rememberMe)
             .putString("remembered_email", if (rememberMe) email.trim() else "")
@@ -387,6 +407,7 @@ class RepairRecordViewModel(
     fun logoutUser() {
         sharedPrefs.edit()
             .remove("id_token")
+            .remove("refresh_token")
             .remove("user_email")
             .apply()
         _idToken.value = null
